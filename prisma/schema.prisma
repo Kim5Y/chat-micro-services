@@ -13,8 +13,10 @@ datasource db {
 model User{
   id Int @id @default(autoincrement())
   email String @unique
-  firstName String 
+  firstName String
   lastName String
+  username String @unique
+  isDisabled Boolean @default(false)
   pwHash String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

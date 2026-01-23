@@ -1,6 +1,9 @@
+import { Type } from 'class-transformer';
 import {
+  IsDate,
   IsEmail,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsStrongPassword,
   Length,
@@ -20,6 +23,22 @@ export class UserDTO {
   @IsNotEmpty()
   @IsEmail()
   email: string;
+
+  @IsNotEmpty()
+  @Type(() => Date)
+  @IsDate({ message: 'Birth date must be a valid date' })
+  DOB: Date;
+
+  @IsOptional()
+  @IsString()
+  avaterUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(10, 255, {
+    message: 'Bio must be between 10 and 255 characters long',
+  })
+  bio?: string;
 
   @IsNotEmpty()
   @IsStrongPassword(

@@ -9,6 +9,7 @@ import { PRIVATE_KEY } from './constants';
 import { RefreshTokenService } from './refresh-token.service';
 import { RefreshTokenStrategy } from './strategy';
 import { AccessTokenStrategy } from './strategy/access-token.strategy';
+import { ClientsModule, Transport } from '@nestjs/microservices';
 
 @Module({
   imports: [
@@ -21,6 +22,19 @@ import { AccessTokenStrategy } from './strategy/access-token.strategy';
         keyid: 'v1',
       },
     }),
+    ClientsModule.register([
+      {
+        name: 'RABBITMQ_CLIENT',
+        transport: Transport.RMQ,
+        options: {
+          urls: ['amqp://localhost:5672'],
+          queue: 'user_events',
+          queueOptions: {
+            durable: true,
+          },
+        },
+      },
+    ]),
   ],
   controllers: [AuthController],
   providers: [

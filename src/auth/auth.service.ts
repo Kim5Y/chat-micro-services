@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -7,15 +8,12 @@ import {
 import { PrismaService } from 'src/Prisma/prisma.service';
 import { UserDTO } from './dto/registration.dto';
 import { JwtService } from '@nestjs/jwt';
-import * as bcypt from 'bcrypt';
-import { Response } from 'express';
 import { RefreshTokenService } from './refresh-token.service';
-import { User } from 'generated/prisma/client';
 import { LoginDto } from './dto';
 import * as argon from 'argon2';
 import { RefreshToken } from 'generated/prisma/browser';
+import { ClientProxy, Payload } from '@nestjs/microservices';
 
-//invalidate a refresh token before you create another please in register, login and refresh also
 @Injectable()
 export class AuthService {
   private logger = new Logger(AuthService.name);
@@ -23,6 +21,8 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly refreshToken: RefreshTokenService,
+    @Inject('RABBITMQ_CLIENT')
+    private readonly client: ClientProxy,
   ) {}
 
   async register(
@@ -75,14 +75,15 @@ export class AuthService {
           refresh_token: refreshToken,
         };
       }
-
-      const pwHash = await argon.hash(user.password);
+      const newUsername = this.generateUserName(user.email);
+      const pwhash = await argon.hash(user.password);
       const newUser = await this.prisma.user.create({
         data: {
           firstName: user.firstName,
           lastName: user.lastName,
+          username: newUsername,
           email: user.email,
-          pwHash,
+          pwHash: pwhash,
         },
       });
       const accessToken = this.signAcess({
@@ -92,7 +93,8 @@ export class AuthService {
       const refreshToken = await this.refreshToken.generateRefreshToken({
         sub: newUser.id,
       });
-
+      const { pwHash, ...payload } = newUser;
+      this.client.emit('user.created', payload);
       return {
         refresh_token: refreshToken,
         access_token: accessToken,
@@ -233,7 +235,7 @@ export class AuthService {
 
     const isRefreshTokenValid = await argon.verify(
       getRefreshToken.token,
-      refreshToken
+      refreshToken,
     );
     if (!isRefreshTokenValid) throw new UnauthorizedException('invalid token');
 
@@ -250,5 +252,9 @@ export class AuthService {
   }
   signAcess(payload: { sub: number; email: string }) {
     return this.jwt.sign(payload);
+  }
+  generateUserName(email: string) {
+    const username = `u/${email.split('@')[0]}`;
+    return username;
   }
 }
